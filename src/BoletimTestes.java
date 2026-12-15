@@ -65,6 +65,39 @@ public class BoletimTestes {
         verificar(Calculadora.aprovadas(boletim) == 1, "apenas Matematica aprovada");
         verificarLanca(() -> Calculadora.mediaGeral(List.of()), "media geral de lista vazia");
 
+        // Conceito por letra
+        verificar("A".equals(Calculadora.conceito(9.0)), "9.0 e conceito A");
+        verificar("B".equals(Calculadora.conceito(8.9)), "8.9 e conceito B");
+        verificar("B".equals(Calculadora.conceito(7.0)), "7.0 e conceito B");
+        verificar("C".equals(Calculadora.conceito(6.0)), "6.0 e conceito C");
+        verificar("D".equals(Calculadora.conceito(4.0)), "4.0 e conceito D");
+        verificar("E".equals(Calculadora.conceito(3.9)), "3.9 e conceito E");
+
+        // Situacao final com recuperacao
+        verificar("Aprovado".equals(Calculadora.situacaoFinal(7.5, null)), "aprovado direto ignora rec");
+        verificar("Reprovado".equals(Calculadora.situacaoFinal(3.0, 10.0)), "reprovado nao faz recuperacao");
+        verificar("Recuperacao".equals(Calculadora.situacaoFinal(5.5, null)), "recuperacao sem nota continua");
+        verificar("Aprovado apos recuperacao".equals(Calculadora.situacaoFinal(5.5, 7.0)),
+                "(5.5+7)/2 = 6.25 aprova apos recuperacao");
+        verificar("Reprovado".equals(Calculadora.situacaoFinal(5.5, 5.0)),
+                "(5.5+5)/2 = 5.25 reprova apos recuperacao");
+        verificarLanca(() -> Calculadora.situacaoFinal(5.0, 11.0), "nota de recuperacao invalida");
+
+        // Ranking (copia ordenada, original intocada)
+        List<Disciplina> ranking = Calculadora.ranking(boletim);
+        verificar(ranking.get(0) == matematica && ranking.get(1) == fisica && ranking.get(2) == historia,
+                "ranking da maior para a menor media");
+        verificar(boletim.get(0) == matematica && boletim.get(2) == historia,
+                "ranking nao muta a lista original");
+
+        // Exportacao CSV
+        String csv = Calculadora.paraCsv(boletim);
+        String[] linhas = csv.split("\n");
+        verificar(linhas.length == 4, "csv tem cabecalho + 3 disciplinas");
+        verificar("disciplina;media;situacao;conceito".equals(linhas[0]), "cabecalho do csv");
+        verificar(linhas[1].startsWith("Matematica;"), "primeira linha do csv e Matematica");
+        verificar(linhas[1].endsWith(";Aprovado;B"), "Matematica 7.5 = Aprovado conceito B");
+
         System.out.println("TODOS OS TESTES PASSARAM (" + verificacoes + " verificacoes)");
     }
 }

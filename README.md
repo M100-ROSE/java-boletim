@@ -7,6 +7,10 @@ Uma calculadora de boletim escolar em **Java puro**, sem Maven nem Gradle: só `
 - **Cadastrar disciplinas** com as 4 notas bimestrais (0–10 validados no construtor).
 - **Situação por disciplina**: aprovado (média ≥ 6), recuperação (≥ 4) ou reprovado.
 - **Resumo do boletim**: média geral, melhor e pior disciplina e quantas foram aprovadas.
+- **Conceito por letra** (A–E) junto de cada média.
+- **Recuperação final**: quem ficou entre 4 e 6 pode fazer a prova de recuperação — a média final `(média + recuperação) / 2 ≥ 6` decide aprovado/reprovado (sufixo `@nota` nos argumentos, pergunta automática no modo interativo).
+- **Ranking** das disciplinas da maior para a menor média.
+- **Exportação CSV** com `--csv` (separador `;`, pronto para abrir no Excel/Sheets).
 - **Dois modos de uso**: interativo pelo console ou direto por argumentos (`"Matemática:8,7,9,6"`).
 - Erros de entrada com mensagem clara e saída com código `1`.
 
@@ -21,7 +25,7 @@ Uma calculadora de boletim escolar em **Java puro**, sem Maven nem Gradle: só `
 
 ```bash
 javac -d out src/*.java      # compila tudo
-java -cp out BoletimTestes   # 19 verificações automáticas
+java -cp out BoletimTestes   # 37 verificações automáticas
 
 # modo interativo
 java -cp out Boletim
