@@ -98,6 +98,33 @@ public class BoletimTestes {
         verificar(linhas[1].startsWith("Matematica;"), "primeira linha do csv e Matematica");
         verificar(linhas[1].endsWith(";Aprovado;B"), "Matematica 7.5 = Aprovado conceito B");
 
+        // Media ponderada generica e da disciplina (pesos 1-2-3-4)
+        verificarPerto(7.0, Calculadora.mediaPonderada(new double[]{5, 6, 7, 8}, new double[]{1, 2, 3, 4}),
+                "ponderada generica de 5,6,7,8 com pesos 1-2-3-4");
+        verificarPerto(6.0, Calculadora.mediaPonderada(new double[]{6, 6, 6}, new double[]{1, 1, 1}),
+                "notas iguais: ponderada == simples");
+        verificarPerto(7.3, Calculadora.mediaPonderada(matematica), "Matematica ponderada 8,7,9,6 = 7.3");
+        verificarPerto(5.7, Calculadora.mediaPonderada(fisica), "Fisica ponderada 5,6,4,7 = 5.7");
+        verificarPerto(2.9, Calculadora.mediaPonderada(historia), "Historia ponderada 3,4,2,3 = 2.9");
+        verificarPerto(5.3, Calculadora.mediaGeralPonderada(boletim), "media geral ponderada do boletim");
+        verificar(Calculadora.melhorDisciplinaPonderada(boletim) == matematica, "melhor ponderada");
+        verificar(Calculadora.piorDisciplinaPonderada(boletim) == historia, "pior ponderada");
+        verificar(Calculadora.aprovadasPonderadas(boletim) == 1, "aprovadas ponderadas");
+        verificar(Calculadora.rankingPonderado(boletim).get(0) == matematica, "ranking ponderado");
+
+        // Validacoes da media ponderada
+        verificarLanca(() -> Calculadora.mediaPonderada(new double[]{5, 6}, new double[]{1}),
+                "pesos com tamanho diferente");
+        verificarLanca(() -> Calculadora.mediaPonderada(new double[]{}, new double[]{}), "listas vazias");
+        verificarLanca(() -> Calculadora.mediaPonderada(new double[]{5, 6}, new double[]{1, 0}), "peso zero");
+        verificarLanca(() -> Calculadora.mediaPonderada(new double[]{5, 6}, new double[]{1, -2}), "peso negativo");
+        verificarLanca(() -> Calculadora.mediaPonderada(new double[]{11, 6}, new double[]{1, 1}), "nota invalida");
+
+        // CSV ponderado: situacao/conceito pela media ponderada
+        String[] linhasPond = Calculadora.paraCsv(boletim, true).split("\n");
+        verificar(linhasPond[1].startsWith("Matematica;7,3;"), "csv ponderado: Matematica 7,3");
+        verificar(linhasPond[1].endsWith(";Aprovado;B"), "csv ponderado: Matematica continua B");
+
         System.out.println("TODOS OS TESTES PASSARAM (" + verificacoes + " verificacoes)");
     }
 }

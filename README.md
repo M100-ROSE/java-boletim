@@ -11,6 +11,7 @@ Uma calculadora de boletim escolar em **Java puro**, sem Maven nem Gradle: só `
 - **Recuperação final**: quem ficou entre 4 e 6 pode fazer a prova de recuperação — a média final `(média + recuperação) / 2 ≥ 6` decide aprovado/reprovado (sufixo `@nota` nos argumentos, pergunta automática no modo interativo).
 - **Ranking** das disciplinas da maior para a menor média.
 - **Exportação CSV** com `--csv` (separador `;`, pronto para abrir no Excel/Sheets).
+- **Média ponderada** ⚖️: flag `--ponderada` usa pesos **1-2-3-4** por bimestre (o último vale mais) em tudo — situação, conceito, recuperação, ranking, melhor/pior disciplina e CSV. A função genérica `Calculadora.mediaPonderada(notas, pesos)` valida tamanhos, pesos positivos e notas.
 - **Dois modos de uso**: interativo pelo console ou direto por argumentos (`"Matemática:8,7,9,6"`).
 - Erros de entrada com mensagem clara e saída com código `1`.
 
@@ -25,7 +26,7 @@ Uma calculadora de boletim escolar em **Java puro**, sem Maven nem Gradle: só `
 
 ```bash
 javac -d out src/*.java      # compila tudo
-java -cp out BoletimTestes   # 37 verificações automáticas
+java -cp out BoletimTestes   # 54 verificações automáticas
 
 # modo interativo
 java -cp out Boletim

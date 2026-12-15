@@ -17,6 +17,9 @@ import java.util.Scanner;
  *      nota de recuperacao daquela disciplina.
  *  - CSV:         java -cp out Boletim --csv "Matematica:8,7,9,6"
  *      imprime o boletim em CSV (separador ';') em vez do resumo formatado.
+ *  - Ponderada:   adicione --ponderada para usar a media ponderada com pesos
+ *      1-2-3-4 por bimestre (o ultimo bimestre vale mais) em tudo: situacao,
+ *      conceito, ranking, melhor/pior disciplina e CSV.
  */
 public class Boletim {
 
@@ -25,10 +28,13 @@ public class Boletim {
 
     public static void main(String[] args) {
         boolean comoCsv = false;
+        boolean ponderada = false;
         List<String> argumentos = new ArrayList<>();
         for (String arg : args) {
             if ("--csv".equals(arg)) {
                 comoCsv = true;
+            } else if ("--ponderada".equals(arg)) {
+                ponderada = true;
             } else {
                 argumentos.add(arg);
             }
@@ -52,40 +58,56 @@ public class Boletim {
         }
 
         if (comoCsv) {
-            System.out.println(Calculadora.paraCsv(disciplinas));
+            System.out.println(Calculadora.paraCsv(disciplinas, ponderada));
             return;
         }
 
         Locale ptBr = Locale.forLanguageTag("pt-BR");
         System.out.println();
-        System.out.println("===== BOLETIM =====");
+        System.out.println(ponderada ? "===== BOLETIM (media ponderada 1-2-3-4) =====" : "===== BOLETIM =====");
         for (Disciplina d : disciplinas) {
+            double media = mediaDe(d, ponderada);
             Double rec = leitura.recuperacoes().get(d.nome());
-            String situacao = Calculadora.situacaoFinal(d.media(), rec);
+            String situacao = Calculadora.situacaoFinal(media, rec);
             System.out.printf(ptBr, "%-22s media %.1f  conceito %s  (%s)%n",
-                    d.nome(), d.media(), Calculadora.conceito(d.media()), situacao);
+                    d.nome(), media, Calculadora.conceito(media), situacao);
         }
 
-        double geral = Calculadora.mediaGeral(disciplinas);
+        double geral = ponderada
+                ? Calculadora.mediaGeralPonderada(disciplinas)
+                : Calculadora.mediaGeral(disciplinas);
+        Disciplina melhor = ponderada
+                ? Calculadora.melhorDisciplinaPonderada(disciplinas)
+                : Calculadora.melhorDisciplina(disciplinas);
+        Disciplina pior = ponderada
+                ? Calculadora.piorDisciplinaPonderada(disciplinas)
+                : Calculadora.piorDisciplina(disciplinas);
+        long aprovadas = ponderada
+                ? Calculadora.aprovadasPonderadas(disciplinas)
+                : Calculadora.aprovadas(disciplinas);
         System.out.println("---------------------");
         System.out.printf(ptBr, "Media geral:        %.1f  conceito %s  (%s)%n",
                 geral, Calculadora.conceito(geral), Calculadora.situacao(geral));
         System.out.printf(ptBr, "Melhor disciplina:  %s (%.1f)%n",
-                Calculadora.melhorDisciplina(disciplinas).nome(),
-                Calculadora.melhorDisciplina(disciplinas).media());
+                melhor.nome(), mediaDe(melhor, ponderada));
         System.out.printf(ptBr, "Pior disciplina:    %s (%.1f)%n",
-                Calculadora.piorDisciplina(disciplinas).nome(),
-                Calculadora.piorDisciplina(disciplinas).media());
+                pior.nome(), mediaDe(pior, ponderada));
         System.out.printf(ptBr, "Disciplinas aprovadas: %d de %d%n",
-                Calculadora.aprovadas(disciplinas), disciplinas.size());
+                aprovadas, disciplinas.size());
 
         System.out.println();
         System.out.println("Ranking (maior para menor media):");
-        List<Disciplina> ranking = Calculadora.ranking(disciplinas);
+        List<Disciplina> ranking = ponderada
+                ? Calculadora.rankingPonderado(disciplinas)
+                : Calculadora.ranking(disciplinas);
         for (int i = 0; i < ranking.size(); i++) {
             Disciplina d = ranking.get(i);
-            System.out.printf(ptBr, "  %do. %-20s %.1f%n", i + 1, d.nome(), d.media());
+            System.out.printf(ptBr, "  %do. %-20s %.1f%n", i + 1, d.nome(), mediaDe(d, ponderada));
         }
+    }
+
+    private static double mediaDe(Disciplina disciplina, boolean ponderada) {
+        return ponderada ? Calculadora.mediaPonderada(disciplina) : disciplina.media();
     }
 
     private static Leitura lerDosArgumentos(List<String> args) {
