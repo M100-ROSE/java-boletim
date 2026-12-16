@@ -11,15 +11,19 @@ import java.util.Scanner;
  * Modos:
  *  - Interativo:  java -cp out Boletim
  *      pede disciplina e as 4 notas bimestrais (e a recuperacao, se a media
- *      ficar entre 4 e 6), ate voce deixar o nome vazio.
+ *      ficar entre 5 e 7), ate voce deixar o nome vazio.
  *  - Argumentos:  java -cp out Boletim "Matematica:8,7,9,6" "Fisica:5,6,4,7@8"
- *      cada argumento e "Nome:n1,n2,n3,n4" e o sufixo opcional "@nota" e a
- *      nota de recuperacao daquela disciplina.
+ *      cada argumento e "Nome:n1,n2,n3,n4" e o sufixo opcional "@nota" lanca a
+ *      nota de recuperacao daquela disciplina (so vale para quem ficou em
+ *      recuperacao: media final = max(media, (media+rec)/2), aprova com >= 5).
+ *      Tudo fica em memoria nesta execucao — nao ha persistencia em arquivo.
  *  - CSV:         java -cp out Boletim --csv "Matematica:8,7,9,6"
  *      imprime o boletim em CSV (separador ';') em vez do resumo formatado.
  *  - Ponderada:   adicione --ponderada para usar a media ponderada com pesos
  *      1-2-3-4 por bimestre (o ultimo bimestre vale mais) em tudo: situacao,
  *      conceito, ranking, melhor/pior disciplina e CSV.
+ *  A recuperacao aplicada entra na media final do boletim inteiro: media geral,
+ *  aprovadas, melhor/pior disciplina, ranking e CSV usam a media final.
  */
 public class Boletim {
 
@@ -44,7 +48,7 @@ public class Boletim {
         try {
             leitura = (!argumentos.isEmpty())
                     ? lerDosArgumentos(argumentos)
-                    : lerDoConsole();
+                    : lerDoConsole(ponderada);
         } catch (IllegalArgumentException e) {
             System.out.println("Erro: " + e.getMessage());
             System.exit(1);
@@ -57,8 +61,10 @@ public class Boletim {
             return;
         }
 
+        Map<String, Double> recuperacoes = leitura.recuperacoes();
+
         if (comoCsv) {
-            System.out.println(Calculadora.paraCsv(disciplinas, ponderada));
+            System.out.println(Calculadora.paraCsv(disciplinas, ponderada, recuperacoes));
             return;
         }
 
@@ -67,47 +73,58 @@ public class Boletim {
         System.out.println(ponderada ? "===== BOLETIM (media ponderada 1-2-3-4) =====" : "===== BOLETIM =====");
         for (Disciplina d : disciplinas) {
             double media = mediaDe(d, ponderada);
-            Double rec = leitura.recuperacoes().get(d.nome());
+            Double rec = recuperacoes.get(d.nome());
             String situacao = Calculadora.situacaoFinal(media, rec);
-            System.out.printf(ptBr, "%-22s media %.1f  conceito %s  (%s)%n",
-                    d.nome(), media, Calculadora.conceito(media), situacao);
+            double mediaFinal = Calculadora.mediaFinal(media, rec);
+            if (rec != null && "Recuperacao".equals(Calculadora.situacao(media))) {
+                System.out.printf(ptBr, "%-22s media %.1f -> final %.1f  conceito %s  (%s)%n",
+                        d.nome(), media, mediaFinal, Calculadora.conceito(mediaFinal), situacao);
+            } else {
+                System.out.printf(ptBr, "%-22s media %.1f  conceito %s  (%s)%n",
+                        d.nome(), media, Calculadora.conceito(media), situacao);
+            }
         }
 
         double geral = ponderada
-                ? Calculadora.mediaGeralPonderada(disciplinas)
-                : Calculadora.mediaGeral(disciplinas);
+                ? Calculadora.mediaGeralFinalPonderada(disciplinas, recuperacoes)
+                : Calculadora.mediaGeralFinal(disciplinas, recuperacoes);
         Disciplina melhor = ponderada
-                ? Calculadora.melhorDisciplinaPonderada(disciplinas)
-                : Calculadora.melhorDisciplina(disciplinas);
+                ? Calculadora.melhorDisciplinaFinalPonderada(disciplinas, recuperacoes)
+                : Calculadora.melhorDisciplinaFinal(disciplinas, recuperacoes);
         Disciplina pior = ponderada
-                ? Calculadora.piorDisciplinaPonderada(disciplinas)
-                : Calculadora.piorDisciplina(disciplinas);
+                ? Calculadora.piorDisciplinaFinalPonderada(disciplinas, recuperacoes)
+                : Calculadora.piorDisciplinaFinal(disciplinas, recuperacoes);
         long aprovadas = ponderada
-                ? Calculadora.aprovadasPonderadas(disciplinas)
-                : Calculadora.aprovadas(disciplinas);
+                ? Calculadora.aprovadasFinaisPonderadas(disciplinas, recuperacoes)
+                : Calculadora.aprovadasFinais(disciplinas, recuperacoes);
         System.out.println("---------------------");
         System.out.printf(ptBr, "Media geral:        %.1f  conceito %s  (%s)%n",
                 geral, Calculadora.conceito(geral), Calculadora.situacao(geral));
         System.out.printf(ptBr, "Melhor disciplina:  %s (%.1f)%n",
-                melhor.nome(), mediaDe(melhor, ponderada));
+                melhor.nome(), mediaFinalDe(melhor, ponderada, recuperacoes));
         System.out.printf(ptBr, "Pior disciplina:    %s (%.1f)%n",
-                pior.nome(), mediaDe(pior, ponderada));
+                pior.nome(), mediaFinalDe(pior, ponderada, recuperacoes));
         System.out.printf(ptBr, "Disciplinas aprovadas: %d de %d%n",
                 aprovadas, disciplinas.size());
 
         System.out.println();
-        System.out.println("Ranking (maior para menor media):");
+        System.out.println("Ranking (maior para menor media final):");
         List<Disciplina> ranking = ponderada
-                ? Calculadora.rankingPonderado(disciplinas)
-                : Calculadora.ranking(disciplinas);
+                ? Calculadora.rankingFinalPonderado(disciplinas, recuperacoes)
+                : Calculadora.rankingFinal(disciplinas, recuperacoes);
         for (int i = 0; i < ranking.size(); i++) {
             Disciplina d = ranking.get(i);
-            System.out.printf(ptBr, "  %do. %-20s %.1f%n", i + 1, d.nome(), mediaDe(d, ponderada));
+            System.out.printf(ptBr, "  %do. %-20s %.1f%n", i + 1, d.nome(), mediaFinalDe(d, ponderada, recuperacoes));
         }
     }
 
     private static double mediaDe(Disciplina disciplina, boolean ponderada) {
         return ponderada ? Calculadora.mediaPonderada(disciplina) : disciplina.media();
+    }
+
+    private static double mediaFinalDe(Disciplina disciplina, boolean ponderada,
+                                       Map<String, Double> recuperacoes) {
+        return Calculadora.mediaFinal(mediaDe(disciplina, ponderada), recuperacoes.get(disciplina.nome()));
     }
 
     private static Leitura lerDosArgumentos(List<String> args) {
@@ -126,6 +143,7 @@ public class Boletim {
             int arroba = resto.indexOf('@');
             if (arroba >= 0) {
                 recuperacao = Double.parseDouble(resto.substring(arroba + 1).trim());
+                Calculadora.validarNota(recuperacao);
                 resto = resto.substring(0, arroba);
             }
 
@@ -143,7 +161,7 @@ public class Boletim {
         return new Leitura(disciplinas, recuperacoes);
     }
 
-    private static Leitura lerDoConsole() {
+    private static Leitura lerDoConsole(boolean ponderada) {
         Scanner entrada = new Scanner(System.in);
         List<Disciplina> disciplinas = new ArrayList<>();
         Map<String, Double> recuperacoes = new HashMap<>();
@@ -162,11 +180,13 @@ public class Boletim {
             Disciplina disciplina = new Disciplina(nome, notas);
             disciplinas.add(disciplina);
 
-            if ("Recuperacao".equals(Calculadora.situacao(disciplina.media()))) {
+            if ("Recuperacao".equals(Calculadora.situacao(mediaDe(disciplina, ponderada)))) {
                 System.out.print("  Nota de recuperacao (Enter para nenhuma): ");
                 String texto = entrada.nextLine().trim().replace(',', '.');
                 if (!texto.isEmpty()) {
-                    recuperacoes.put(disciplina.nome(), Double.parseDouble(texto));
+                    double notaRecuperacao = Double.parseDouble(texto);
+                    Calculadora.validarNota(notaRecuperacao);
+                    recuperacoes.put(disciplina.nome(), notaRecuperacao);
                 }
             }
         }
